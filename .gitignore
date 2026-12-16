@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.preview-testing/
+.venv/
+.env
+runtime-data/
+*.sqlite3*
+*.csv
+mlruns/

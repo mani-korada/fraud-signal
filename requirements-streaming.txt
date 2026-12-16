@@ -1,0 +1,4 @@
+-r requirements-runtime.txt
+confluent-kafka>=2.8,<3
+mlflow-skinny==3.8.1
+

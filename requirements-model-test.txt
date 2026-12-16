@@ -1,0 +1,3 @@
+-r requirements-model.txt
+pytest>=8,<10
+

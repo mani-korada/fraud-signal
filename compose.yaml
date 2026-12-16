@@ -1,0 +1,79 @@
+services:
+  kafka:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.2.6
+    command:
+      - redpanda
+      - start
+      - --mode
+      - dev-container
+      - --smp
+      - "1"
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092,HOST://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - PLAINTEXT://kafka:9092,HOST://localhost:19092
+    ports:
+      - "127.0.0.1:19092:19092"
+    volumes:
+      - kafka-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  kafka-topics:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.2.6
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["rpk topic describe fraudlens.transactions -X brokers=kafka:9092 || rpk topic create fraudlens.transactions -X brokers=kafka:9092; rpk topic describe fraudlens.invalid -X brokers=kafka:9092 || rpk topic create fraudlens.invalid -X brokers=kafka:9092"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  tracking:
+    image: ghcr.io/mlflow/mlflow:v3.8.1
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - sqlite:////var/lib/mlflow/tracking.db
+      - --artifacts-destination
+      - /var/lib/mlflow/artifacts
+      - --allowed-hosts
+      - localhost:5000,127.0.0.1:5000,tracking:5000
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - mlflow-data:/var/lib/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MLFLOW_TRACKING_URI: http://tracking:5000
+      MLFLOW_HTTP_REQUEST_TIMEOUT: 5
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: 1
+      FRAUD_FEEDBACK_KEY: ${FRAUD_FEEDBACK_KEY:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - app-data:/var/lib/fraudlens
+    depends_on:
+      kafka-topics:
+        condition: service_completed_successfully
+      tracking:
+        condition: service_healthy
+volumes:
+  kafka-data:
+  mlflow-data:
+  app-data:
+

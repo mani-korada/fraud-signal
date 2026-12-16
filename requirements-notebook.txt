@@ -1,0 +1,6 @@
+-r requirements-model.txt
+matplotlib>=3.8,<4
+jupyter>=1.1,<2
+ipykernel>=6.29,<8
+nbconvert>=7.16,<8
+
